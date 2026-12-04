@@ -1,24 +1,66 @@
-<div align="center">
-<img width="1200" height="475" alt="GHBanner" src="https://github.com/user-attachments/assets/0aa67016-6eaf-458a-adb2-6e31a0763ed6" />
-</div>
+# ParkingHelper（停车助手）
 
-# Run and deploy your AI Studio app
+一款轻量、实用的跨平台停车计时与防超时提醒工具（支持 **Android / iOS / Web**），帮你记住入场时间、卡点领券缴费、充分利用免费出场宽限期，少花冤枉停车费。
 
-This contains everything you need to run your app locally.
+- 在线网页版体验：https://parking-helper.netlify.app/
 
-View your app in AI Studio: https://ai.studio/apps/e0459921-b1ab-4552-b154-d1a118623796
+---
 
-## Run Locally
+## 核心功能
 
-**Prerequisites:**  Node.js
+### 1. 商圈与停车场管理
+- **附近自动匹配**：支持多源快速定位（Android 原生并行融合定位），打开首页自动按距离推荐最近停车场。
+- **规则自定义**：为每个商圈单独配置**免费停车时长**、**缴费后免费出场宽限期**（如 15/30 分钟）、**计费递增周期**（每 30 分钟 / 每 1 小时）。
+- **缴费快捷助手**：支持保存缴费公众号/小程序名称（入场后一键复制）、备注提示以及**缴费二维码**（自动压缩存储，支持高亮全屏扫码与分享）。
 
+### 2. 双阶段精准计时
+- **在场计时中**：长按圆环防误触入场，自动匹配商圈免费时长；支持**补记入场时间**、快捷延后时长，以及随手记录**车位位置**（如 `B2-A08`）。
+- **出场倒计时**：长按结账后自动切换为免费出场宽限倒计时，帮你把握最后离场时间，避免超时多扣一小时费用。
 
-1. Install dependencies:
-   `npm install`
-2. Set the `GEMINI_API_KEY` in [.env.local](.env.local) to your Gemini API key
-3. Run the app:
-   `npm run dev`
+### 3. 准时闹钟与加费前提醒
+- **到期提前提醒**：计划停车时长或出场宽限结束前按设定时间（1~30 分钟）准时响铃提醒。
+- **加费前 5 分钟循环提醒**：在场计时期间，可在每个计费周期结束前 5 分钟（例如 55 分、1 小时 55 分、2 小时 55 分…）自动提醒一次，支持在「设置」中配置默认开关，也可在计时页随时单独开关。
+- **Android 后台保活优化**：采用系统闹钟级 API（`AlarmManager.setAlarmClock`）配合停车期间静音前台服务与电池白名单检测，防止系统息屏冻结导致提醒延迟，出场或停止提醒后立即释放，平时待机零耗电。
 
-这是一个gemini生成的程序，用于记录停车时长。纯网页版APP。
-https://parking-helper.netlify.app/
-这里可以直接用
+### 4. 历史记录、主题与数据备份
+- **停车历史**：出场后自动归档每次停车的商圈、时长与车位备注。
+- **一键备份与恢复**：所有商圈配置、二维码和历史记录可导出为 JSON 文件，支持合并导入或覆盖恢复，换机无忧。
+- **外观主题**：支持浅色、深色以及跟随系统自动切换。
+
+---
+
+## 技术栈
+
+- **前端**：React 19 + TypeScript + Vite + Tailwind CSS
+- **移动端封装**：Capacitor 8（Android / iOS）
+- **Android 原生增强**：自定义精准闹钟插件（`ParkingAlarm`）与多源极速定位插件（`FastLocation`）
+
+---
+
+## 本地运行与打包
+
+环境要求：Node.js 18+
+
+```bash
+# 1. 安装依赖
+npm install
+
+# 2. 启动本地 Web 开发预览
+npm run dev
+
+# 3. 构建生产版前端产物
+npm run build
+
+# 4. 同步到 Android / iOS 原生工程
+npx cap sync android
+npx cap sync ios
+```
+
+Android 调试包编译（需 JDK 21 与 Android SDK）：
+
+```bash
+cd android
+./gradlew assembleDebug
+```
+
+iOS 无签名 IPA 可通过仓库内置的 GitHub Actions（`.github/workflows/ios-build.yml`）自动构建并下载产物。
