@@ -5,6 +5,14 @@ export interface Coordinates {
   lng: number;
 }
 
+export interface AuthUser {
+  id: string;
+  phone: string;
+  maskedPhone: string;
+  nickname: string;
+  createdAt: string;
+}
+
 export interface District {
   id: string;
   name: string;
@@ -18,6 +26,15 @@ export interface District {
   qrCode: string; // compressed data URL
   note?: string;
   updatedAt?: number;
+  cloudSourceId?: string; // set when starred from the cloud nearby parking list
+}
+
+export interface CloudDistrict extends District {
+  clientId?: string;
+  createdBy?: string | null;
+  creatorLabel?: string;
+  isOwner?: boolean;
+  distanceMeters?: number | null;
 }
 
 export interface Settings {

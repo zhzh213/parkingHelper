@@ -25,6 +25,7 @@ export const DistrictEdit: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const {
+    isAuthenticated,
     districts,
     addDistrict,
     updateDistrict,
@@ -147,10 +148,13 @@ export const DistrictEdit: React.FC = () => {
 
     if (isNew) {
       addDistrict(payload);
-      showToast('已新增商圈', 'success');
+      showToast(
+        isAuthenticated ? '已保存并自动上传到服务器' : '已保存到本机列表',
+        'success'
+      );
     } else {
       updateDistrict({ ...existing!, ...payload });
-      showToast('已保存修改', 'success');
+      showToast('已保存本机修改', 'success');
     }
     navigate(-1);
   };
@@ -404,7 +408,11 @@ export const DistrictEdit: React.FC = () => {
           type="submit"
           className="w-full py-3.5 rounded-2xl bg-sky-500 text-white text-sm font-semibold shadow-md shadow-sky-500/25 active:scale-[0.99] transition"
         >
-          {isNew ? '保存并添加商圈' : '保存修改'}
+          {isNew
+            ? isAuthenticated
+              ? '保存并自动上传共享'
+              : '保存并添加商圈'
+            : '保存本机修改'}
         </button>
 
         {!isNew && (
@@ -414,22 +422,22 @@ export const DistrictEdit: React.FC = () => {
             className="w-full py-3 rounded-2xl bg-rose-500/10 text-rose-600 dark:text-rose-400 text-sm font-semibold flex items-center justify-center gap-1.5 active:scale-[0.99] transition"
           >
             <Trash2 size={15} />
-            <span>删除该商圈</span>
+            <span>从本机列表移除</span>
           </button>
         )}
       </div>
 
       <ConfirmModal
         open={showDeleteModal}
-        title="删除商圈？"
-        description={`确定删除「${existing?.name}」吗？该操作不可恢复。`}
-        confirmLabel="确认删除"
+        title="从本机列表移除？"
+        description={`确定将「${existing?.name}」从您的本机列表中移除吗？`}
+        confirmLabel="确认移除"
         danger
         onCancel={() => setShowDeleteModal(false)}
         onConfirm={() => {
           setShowDeleteModal(false);
           deleteDistrict(existing!.id);
-          showToast('已删除商圈', 'info');
+          showToast('已从本机列表移除', 'info');
           navigate(-1);
         }}
       />

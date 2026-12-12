@@ -32,6 +32,8 @@
 ## 技术栈
 
 - **前端**：React 19 + TypeScript + Vite + Tailwind CSS
+- **后端**：Node.js + Express + TypeScript + JWT（位于 `server/`）
+- **数据库**：PostgreSQL 16（开源免费，本机服务）
 - **移动端封装**：Capacitor 8（Android / iOS）
 - **Android 原生增强**：自定义精准闹钟插件（`ParkingAlarm`）与多源极速定位插件（`FastLocation`）
 
@@ -39,22 +41,40 @@
 
 ## 本地运行与打包
 
-环境要求：Node.js 18+
+环境要求：Node.js 18+、PostgreSQL 16
+
+### 1. 初始化后端与数据库
 
 ```bash
-# 1. 安装依赖
+# 安装前端与后端依赖
 npm install
+npm --prefix server install
 
-# 2. 启动本地 Web 开发预览
+# 复制环境变量模板（按本机 PostgreSQL 账号密码修改 server/.env）
+cp server/.env.example server/.env
+
+# 初始化数据库表结构与默认示例数据
+npm run db:init
+
+# 启动后端 API（默认监听 0.0.0.0:3001）
+npm run dev:server
+```
+
+### 2. 启动前端 Web 开发预览
+
+```bash
+# 启动前端（默认端口 3000，已配置 /api 代理到 127.0.0.1:3001）
 npm run dev
 
-# 3. 构建生产版前端产物
+# 构建生产版前端产物
 npm run build
 
-# 4. 同步到 Android / iOS 原生工程
+# 同步到 Android / iOS 原生工程
 npx cap sync android
 npx cap sync ios
 ```
+
+> **局域网真机/App 连接说明**：手机与电脑连接同一局域网时，可在 App 的「登录页」或「设置 → 账号与云端数据库」中填写电脑的局域网后端地址（例如 `http://10.0.0.5:3001`）。未登录时本机停车计时、提醒与历史记录均可正常使用；登录手机号账号后即可读取和新增云端共享停车场（仅创建者可修改/删除自己添加的记录）。
 
 Android 调试包编译（需 JDK 21 与 Android SDK）：
 

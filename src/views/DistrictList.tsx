@@ -1,13 +1,13 @@
 import React, { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Plus, Search, MapPin, QrCode, ChevronRight } from 'lucide-react';
+import { Plus, Search, MapPin, QrCode, ChevronRight, Star, CloudUpload } from 'lucide-react';
 import { useAppContext } from '../context/AppContext';
 import { QrModal } from '../components/QrModal';
 import { District } from '../types';
 import { formatDistance, formatHoursLabel, getDistanceMeters } from '../utils';
 
 export const DistrictList: React.FC = () => {
-  const { districts, currentLocation } = useAppContext();
+  const { districts, currentLocation, isAuthenticated, syncingToCloud } = useAppContext();
   const navigate = useNavigate();
   const [query, setQuery] = useState('');
   const [previewDistrict, setPreviewDistrict] = useState<District | null>(null);
@@ -48,7 +48,7 @@ export const DistrictList: React.FC = () => {
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="搜索商圈、公众号或备注"
+            placeholder="搜索我的收藏、公众号或备注"
             className="flex-1 bg-transparent text-sm outline-none placeholder:text-slate-400"
           />
         </div>
@@ -62,15 +62,30 @@ export const DistrictList: React.FC = () => {
         </button>
       </div>
 
+      {/* Sync status hint */}
+      <div className="flex items-center justify-between px-1 text-[11px] text-slate-400">
+        <span>我的收藏与自建列表（{districts.length}）</span>
+        <span className="inline-flex items-center gap-1">
+          <CloudUpload size={12} className={isAuthenticated ? 'text-emerald-500' : 'text-slate-400'} />
+          <span>
+            {syncingToCloud
+              ? '正在自动同步...'
+              : isAuthenticated
+              ? '新增已开启自动上传'
+              : '仅本机保存（登录后自动上传）'}
+          </span>
+        </span>
+      </div>
+
       {/* District Cards */}
       {filtered.length === 0 ? (
         <div className="surface-card rounded-3xl py-14 px-6 text-center space-y-2">
           <MapPin size={30} className="mx-auto text-slate-300 dark:text-slate-600" />
           <p className="text-sm font-medium text-slate-600 dark:text-slate-300">
-            {query ? '未找到匹配的商圈' : '还没有任何商圈配置'}
+            {query ? '未找到匹配的商圈' : '还没有任何收藏或自建商圈'}
           </p>
           <p className="text-xs text-slate-400">
-            {query ? '试试换个关键词搜索' : '点击右上角「新增」添加常去停车场'}
+            {query ? '试试换个关键词搜索' : '可点击右上角「新增」，或在「附近」列表点星号收藏'}
           </p>
         </div>
       ) : (
@@ -82,7 +97,10 @@ export const DistrictList: React.FC = () => {
               className="surface-card rounded-2xl p-4 flex items-center gap-3 cursor-pointer active:scale-[0.99] transition"
             >
               <div className="flex-1 min-w-0 space-y-1.5">
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-1.5">
+                  {district.cloudSourceId && (
+                    <Star size={14} className="fill-amber-400 text-amber-500 shrink-0" />
+                  )}
                   <h3 className="text-base font-semibold truncate">{district.name}</h3>
                   {distance !== null && (
                     <span className="text-xs font-medium tabular-nums text-sky-600 dark:text-sky-400 bg-sky-500/10 px-2 py-0.5 rounded-full shrink-0">

@@ -5,6 +5,9 @@ on:
     branches: [ "main", "master" ]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build-ios:
     runs-on: macos-15
@@ -53,3 +56,17 @@ jobs:
         with:
           name: ParkingHelper-iOS-Unsigned
           path: ParkingHelper.ipa
+
+      - name: Publish IPA to GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="ios-latest"
+          TITLE="ParkingHelper iOS Unsigned IPA (Latest)"
+          NOTES="自动构建的 iOS 无签名 IPA（Commit: ${GITHUB_SHA::7}）。支持巨魔商店（TrollStore）或自签工具安装。"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" ParkingHelper.ipa --clobber
+            gh release edit "$TAG" --title "$TITLE" --notes "$NOTES"
+          else
+            gh release create "$TAG" ParkingHelper.ipa --title "$TITLE" --notes "$NOTES"
+          fi

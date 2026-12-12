@@ -15,6 +15,7 @@ import {
   Car,
   Sparkles,
   Navigation,
+  Compass,
 } from 'lucide-react';
 import { useAppContext } from '../context/AppContext';
 import { LongPressRing } from '../components/LongPressRing';
@@ -77,6 +78,7 @@ export const Home: React.FC = () => {
   const [now, setNow] = useState(() => Date.now());
   const [selectedDistrictId, setSelectedDistrictId] = useState<string | null>(null);
   const [manualDistrictPick, setManualDistrictPick] = useState(false);
+  const [localParkingName, setLocalParkingName] = useState('');
   const [plannedMinutes, setPlannedMinutes] = useState<number>(() =>
     Math.round(settings.defaultDuration * 60)
   );
@@ -655,13 +657,17 @@ export const Home: React.FC = () => {
   })();
 
   const handleEnter = () => {
-    if (!selectedDistrict) {
-      showToast('请先添加一个商圈', 'warning');
-      navigate('/districts/new');
-      return;
-    }
+    const target = selectedDistrict
+      ? selectedDistrict
+      : {
+          id: 'local-quick',
+          name: localParkingName.trim() || '本机临时停车',
+          exitDuration: 15,
+          billingCycleMinutes: 60,
+        };
+
     startParking({
-      district: selectedDistrict,
+      district: target,
       plannedMinutes,
       startTime: computedStartTime,
       spotNote: spotNoteDraft,
@@ -728,26 +734,39 @@ export const Home: React.FC = () => {
 
       {/* Hero Entry Card */}
       <section className="surface-card rounded-3xl p-5 flex flex-col items-center space-y-4">
-        {/* Selected District Pill */}
-        <div className="text-center space-y-1 max-w-full">
-          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-sky-500/10 text-sky-700 dark:text-sky-300 text-xs font-semibold max-w-full">
-            <MapPin size={13} className="shrink-0" />
-            <span className="truncate">
-              {selectedDistrict ? selectedDistrict.name : '暂无商圈，请先添加'}
-            </span>
-          </div>
-          {selectedDistrict && (
-            <p className="text-xs text-slate-500 dark:text-slate-400">
-              {formatHoursLabel(selectedDistrict.freeDuration)} · 出场宽限{' '}
-              {selectedDistrict.exitDuration}分钟
-            </p>
+        {/* Selected District Pill or Local Quick Mode */}
+        <div className="text-center space-y-1.5 max-w-full w-full">
+          {selectedDistrict ? (
+            <>
+              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-sky-500/10 text-sky-700 dark:text-sky-300 text-xs font-semibold max-w-full">
+                <MapPin size={13} className="shrink-0" />
+                <span className="truncate">{selectedDistrict.name}</span>
+              </div>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                {formatHoursLabel(selectedDistrict.freeDuration)} · 出场宽限{' '}
+                {selectedDistrict.exitDuration}分钟
+              </p>
+            </>
+          ) : (
+            <div className="space-y-2">
+              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-100 dark:bg-white/8 text-slate-600 dark:text-slate-300 text-xs font-semibold">
+                <MapPin size={13} className="shrink-0 text-sky-500" />
+                <span>本机临时停车模式</span>
+              </div>
+              <input
+                type="text"
+                value={localParkingName}
+                onChange={(e) => setLocalParkingName(e.target.value)}
+                placeholder="选填停车地点名称（默认：本机临时停车）"
+                className="w-full max-w-[260px] mx-auto block text-center px-3 py-1.5 rounded-xl bg-slate-50 dark:bg-white/6 border border-[var(--border-hairline)] text-xs outline-none focus:border-sky-500"
+              />
+            </div>
           )}
         </div>
 
         {/* Precision Long-Press Entry Button */}
         <LongPressRing
           onComplete={handleEnter}
-          disabled={!selectedDistrict}
           tone="primary"
           size={184}
         >
@@ -861,19 +880,28 @@ export const Home: React.FC = () => {
         </div>
       </section>
 
-      {/* Nearby Districts Picker */}
+      {/* Customer's Own Maintained & Starred Parking Lots */}
       <section className="space-y-2.5">
         <div className="flex items-center justify-between px-1">
           <h3 className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
-            选择停车场（{districts.length}）
+            我的停车场（{districts.length}）
           </h3>
-          <button
-            type="button"
-            onClick={() => navigate('/districts/new')}
-            className="flex items-center gap-0.5 text-xs font-semibold text-sky-600 dark:text-sky-400"
-          >
-            <Plus size={14} /> 新增
-          </button>
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => navigate('/nearby')}
+              className="flex items-center gap-0.5 text-xs font-medium text-slate-500 dark:text-slate-400"
+            >
+              <Compass size={13} /> 找附近
+            </button>
+            <button
+              type="button"
+              onClick={() => navigate('/districts/new')}
+              className="flex items-center gap-0.5 text-xs font-semibold text-sky-600 dark:text-sky-400"
+            >
+              <Plus size={14} /> 新增
+            </button>
+          </div>
         </div>
 
         {sortedDistricts.length === 0 ? (
@@ -883,7 +911,7 @@ export const Home: React.FC = () => {
             className="w-full surface-card rounded-3xl p-8 flex flex-col items-center justify-center gap-2 text-slate-500 dark:text-slate-400 border-dashed"
           >
             <Plus size={24} className="text-sky-500" />
-            <span className="text-sm font-medium">还没有商圈，点击添加第一个停车场</span>
+            <span className="text-sm font-medium">还没有商圈，点击添加或在「附近」收藏</span>
           </button>
         ) : (
           <div className="space-y-2">

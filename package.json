@@ -5,6 +5,9 @@
   "type": "module",
   "scripts": {
     "dev": "vite --port=3000 --host=0.0.0.0",
+    "dev:server": "npm --prefix server run dev",
+    "start:server": "npm --prefix server run start",
+    "db:init": "npm --prefix server run db:init",
     "build": "vite build",
     "preview": "vite preview",
     "clean": "rm -rf dist",

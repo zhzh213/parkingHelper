@@ -55,5 +55,14 @@
 	<string>用于选择停车缴费二维码图片。</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
 	<string>用于将停车缴费二维码保存到相册。</string>
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsArbitraryLoads</key>
+		<true/>
+		<key>NSAllowsLocalNetworking</key>
+		<true/>
+	</dict>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>停车助手需要访问局域网以连接本地停车场服务器。</string>
 </dict>
 </plist>

@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   Sun,
   Moon,
@@ -10,6 +11,12 @@ import {
   Volume2,
   CheckCircle2,
   AlertCircle,
+  UserCircle2,
+  LogIn,
+  LogOut,
+  Server,
+  RefreshCw,
+  Loader2,
 } from 'lucide-react';
 import { Capacitor } from '@capacitor/core';
 import { Filesystem, Directory, Encoding } from '@capacitor/filesystem';
@@ -17,6 +24,7 @@ import { Share } from '@capacitor/share';
 import { useAppContext } from '../context/AppContext';
 import { BackupPayload, ThemeMode } from '../types';
 import { parseBackupPayload } from '../services/storage';
+import { checkServerHealth, getDefaultApiBaseUrl } from '../services/api';
 import {
   getNotificationDiagnostics,
   NotificationDiagnostics,
@@ -39,10 +47,49 @@ const REMINDER_CHOICES = [
 ];
 
 export const Settings: React.FC = () => {
-  const { settings, updateSettings, exportBackup, importBackup, showToast } = useAppContext();
+  const navigate = useNavigate();
+  const {
+    user,
+    isAuthenticated,
+    logout,
+    apiBaseUrl,
+    updateApiBaseUrl,
+    districts,
+    syncingToCloud,
+    syncOwnDistrictsNow,
+    settings,
+    updateSettings,
+    exportBackup,
+    importBackup,
+    showToast,
+  } = useAppContext();
   const [diag, setDiag] = useState<NotificationDiagnostics | null>(null);
   const [pendingImport, setPendingImport] = useState<BackupPayload | null>(null);
+  const [serverDraft, setServerDraft] = useState(apiBaseUrl);
+  const [testingHealth, setTestingHealth] = useState(false);
+  const [healthResult, setHealthResult] = useState<{ ok: boolean; text: string } | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    setServerDraft(apiBaseUrl);
+  }, [apiBaseUrl]);
+
+  const handleTestHealth = async () => {
+    setTestingHealth(true);
+    setHealthResult(null);
+    try {
+      const res = await checkServerHealth(serverDraft.trim() || undefined);
+      setHealthResult(
+        res.ok
+          ? { ok: true, text: '后端与 PostgreSQL 数据库连接正常' }
+          : { ok: false, text: '服务响应异常' }
+      );
+    } catch (err: any) {
+      setHealthResult({ ok: false, text: err?.message || '连接失败' });
+    } finally {
+      setTestingHealth(false);
+    }
+  };
 
   const refreshDiagnostics = async () => {
     const info = await getNotificationDiagnostics();
@@ -121,6 +168,113 @@ export const Settings: React.FC = () => {
 
   return (
     <div className="px-4 pt-4 pb-8 space-y-4">
+      {/* Account & Backend Server Section */}
+      <section className="surface-card rounded-3xl p-4 space-y-3.5">
+        <div className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
+          账号与云端数据库
+        </div>
+
+        {isAuthenticated && user ? (
+          <div className="space-y-3">
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="w-10 h-10 rounded-2xl bg-sky-500/12 text-sky-600 dark:text-sky-400 flex items-center justify-center shrink-0">
+                  <UserCircle2 size={22} />
+                </div>
+                <div className="min-w-0">
+                  <div className="text-sm font-semibold truncate">{user.nickname}</div>
+                  <div className="text-xs text-slate-500 dark:text-slate-400 tabular-nums">
+                    {user.maskedPhone} · 本机维护 {districts.length} 个（启动自动上传）
+                  </div>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => logout()}
+                className="px-3 py-1.5 rounded-xl bg-rose-500/10 text-rose-600 dark:text-rose-400 text-xs font-semibold flex items-center gap-1 shrink-0"
+              >
+                <LogOut size={13} />
+                <span>退出</span>
+              </button>
+            </div>
+            <button
+              type="button"
+              disabled={syncingToCloud}
+              onClick={() => void syncOwnDistrictsNow(false)}
+              className="w-full py-2 rounded-2xl bg-slate-100 dark:bg-white/6 text-xs font-semibold text-slate-700 dark:text-slate-200 flex items-center justify-center gap-1.5 disabled:opacity-50"
+            >
+              <RefreshCw size={13} className={syncingToCloud ? 'animate-spin' : ''} />
+              <span>立即同步本机列表到服务器</span>
+            </button>
+          </div>
+        ) : (
+          <div className="flex items-center justify-between gap-3">
+            <div className="min-w-0">
+              <div className="text-sm font-semibold">未登录（本机模式）</div>
+              <div className="text-xs text-slate-500 dark:text-slate-400">
+                登录后可读取「附近停车场」并自动上传本机列表
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => navigate('/auth?redirect=/settings')}
+              className="px-3.5 py-2 rounded-2xl bg-sky-500 text-white text-xs font-semibold flex items-center gap-1 shrink-0 shadow-sm shadow-sky-500/25"
+            >
+              <LogIn size={14} />
+              <span>登录 / 注册</span>
+            </button>
+          </div>
+        )}
+
+        <div className="pt-3 border-t border-[var(--border-hairline)] space-y-2">
+          <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
+            <span className="flex items-center gap-1 font-medium">
+              <Server size={13} /> 后端 API 地址
+            </span>
+            <span className="text-[11px] text-slate-400">
+              默认：{getDefaultApiBaseUrl() || '同源 /api'}
+            </span>
+          </div>
+          <input
+            type="url"
+            value={serverDraft}
+            onChange={(e) => setServerDraft(e.target.value)}
+            placeholder="留空使用默认，手机 App 可填 http://10.0.0.5:3001"
+            className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-white/6 border border-[var(--border-hairline)] text-xs outline-none focus:border-sky-500"
+          />
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              onClick={() => updateApiBaseUrl(serverDraft)}
+              className="py-2 rounded-xl bg-sky-500/12 text-sky-600 dark:text-sky-400 text-xs font-semibold"
+            >
+              保存地址
+            </button>
+            <button
+              type="button"
+              disabled={testingHealth}
+              onClick={() => void handleTestHealth()}
+              className="py-2 rounded-xl bg-slate-100 dark:bg-white/8 text-slate-700 dark:text-slate-200 text-xs font-semibold flex items-center justify-center gap-1 disabled:opacity-50"
+            >
+              {testingHealth && <Loader2 size={13} className="animate-spin" />}
+              <span>测试连接</span>
+            </button>
+          </div>
+          {healthResult && (
+            <div
+              className={`flex items-center gap-1.5 text-xs ${
+                healthResult.ok
+                  ? 'text-emerald-600 dark:text-emerald-400'
+                  : 'text-rose-600 dark:text-rose-400'
+              }`}
+            >
+              {healthResult.ok ? <CheckCircle2 size={14} /> : <AlertCircle size={14} />}
+              <span>{healthResult.text}</span>
+            </div>
+          )}
+        </div>
+      </section>
+
       {/* Theme Section */}
       <section className="surface-card rounded-3xl p-4 space-y-3">
         <div className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
@@ -456,7 +610,7 @@ export const Settings: React.FC = () => {
               <button
                 type="button"
                 onClick={() => {
-                  importBackup(pendingImport, 'merge');
+                  void importBackup(pendingImport, 'merge');
                   setPendingImport(null);
                 }}
                 className="w-full py-2.5 rounded-2xl bg-sky-500 text-white text-sm font-semibold active:scale-[0.98] transition"
@@ -466,7 +620,7 @@ export const Settings: React.FC = () => {
               <button
                 type="button"
                 onClick={() => {
-                  importBackup(pendingImport, 'replace');
+                  void importBackup(pendingImport, 'replace');
                   setPendingImport(null);
                 }}
                 className="w-full py-2.5 rounded-2xl bg-rose-500/12 text-rose-600 dark:text-rose-400 text-sm font-semibold active:scale-[0.98] transition"

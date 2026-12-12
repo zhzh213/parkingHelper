@@ -89,6 +89,10 @@ export function normalizeDistrict(raw: any): District {
     qrCode: typeof raw?.qrCode === 'string' ? raw.qrCode : '',
     note: typeof raw?.note === 'string' ? raw.note : '',
     updatedAt: typeof raw?.updatedAt === 'number' ? raw.updatedAt : Date.now(),
+    cloudSourceId:
+      typeof raw?.cloudSourceId === 'string' && raw.cloudSourceId.trim()
+        ? raw.cloudSourceId.trim()
+        : undefined,
   };
 }
 
