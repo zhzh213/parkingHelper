@@ -1,4 +1,4 @@
-name: Build iOS App (Unsigned)
+name: Build iOS App (Sideload IPA)
 
 on:
   push:
@@ -19,11 +19,11 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '22'
           cache: 'npm'
 
       - name: Install Dependencies
-        run: npm install
+        run: npm ci
 
       - name: Build Web App
         run: npm run build
@@ -31,7 +31,7 @@ jobs:
       - name: Sync Capacitor iOS
         run: npx cap sync ios
 
-      - name: Build unsigned iOS App
+      - name: Build unsigned iOS App (arm64)
         run: |
           cd ios/App
           xcodebuild clean build \
@@ -39,17 +39,41 @@ jobs:
             -scheme App \
             -configuration Release \
             -sdk iphoneos \
-            CONFIGURATION_BUILD_DIR=$PWD/build \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath "$PWD/DerivedData" \
+            ARCHS=arm64 \
+            ONLY_ACTIVE_ARCH=NO \
             CODE_SIGN_IDENTITY="" \
             CODE_SIGNING_REQUIRED=NO \
-            CODE_SIGNING_ALLOWED=NO
+            CODE_SIGNING_ALLOWED=NO \
+            AD_HOC_CODE_SIGNING_ALLOWED=YES
 
-      - name: Package to IPA
+      - name: Package Sideload-Ready IPA
         run: |
+          set -euo pipefail
           cd ios/App
+          APP_PATH="DerivedData/Build/Products/Release-iphoneos/App.app"
+          if [ ! -d "$APP_PATH" ]; then
+            echo "App.app not found at $APP_PATH"
+            find DerivedData/Build/Products -maxdepth 3
+            exit 1
+          fi
+
+          rm -rf Payload ../../ParkingHelper.ipa
           mkdir -p Payload
-          mv build/App.app Payload/
-          zip -r ../../ParkingHelper.ipa Payload
+          cp -R "$APP_PATH" Payload/App.app
+
+          # Clean any partial signature / provisioning files for universal sideload compatibility
+          rm -rf Payload/App.app/_CodeSignature Payload/App.app/embedded.mobileprovision
+
+          # Sanity-check Info.plist fields required by AltStore / SideStore / Sideloadly / TrollStore
+          /usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" Payload/App.app/Info.plist
+          /usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" Payload/App.app/Info.plist
+          /usr/libexec/PlistBuddy -c "Print :CFBundleExecutable" Payload/App.app/Info.plist
+
+          # Preserve symlinks (-y) so embedded frameworks/bundles never break after sideloading
+          zip -qry ../../ParkingHelper.ipa Payload
+          ls -lh ../../ParkingHelper.ipa
 
       - name: Upload IPA Artifact
         uses: actions/upload-artifact@v4
@@ -62,8 +86,8 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           TAG="ios-latest"
-          TITLE="ParkingHelper iOS Unsigned IPA (Latest)"
-          NOTES="自动构建的 iOS 无签名 IPA（Commit: ${GITHUB_SHA::7}）。支持巨魔商店（TrollStore）或自签工具安装。"
+          TITLE="ParkingHelper iOS Sideload IPA (Latest)"
+          NOTES="自动构建的 iOS 侧载专用无签名 IPA（Commit: ${GITHUB_SHA::7}，arm64 Release）。支持 AltStore / SideStore / Sideloadly / 爱思助手 / 轻松签 / 巨魔商店（TrollStore）等侧载工具签名安装。"
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" ParkingHelper.ipa --clobber
             gh release edit "$TAG" --title "$TITLE" --notes "$NOTES"
